@@ -23,5 +23,5 @@ ddev exec 'cd craft && php craft exec "require \"make-formie-form.php\";"'
 ddev exec 'cd craft && (php craft exec "exit(Solspace\Freeform\Freeform::getInstance()->forms->getFormByHandle(\"quote\") ? 0 : 1);" || php craft exec "require \"make-freeform-form.php\";") && php craft freeform/forms/sites --forms=quote --sites=default'
 
 echo
-echo "Now make a secret key in the local Formcrier app (API keys), add"
+echo "Now make a secret key in the local Formcrier app (Integrations & API keys), add"
 echo "FORMCRIER_API_KEY=\"sk_live_…\" to craft/.env, and run: ddev exec 'cd craft && php craft formcrier/forms/sync'"
