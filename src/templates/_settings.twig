@@ -1,0 +1,44 @@
+{% import '_includes/forms' as forms %}
+
+{{ forms.autosuggestField({
+    label: 'Secret key'|t('formcrier'),
+    instructions: 'Make a secret key in Formcrier under API keys. Keep it in `.env` as `FORMCRIER_API_KEY="sk_live_…"` and leave this as `$FORMCRIER_API_KEY`.'|t('formcrier'),
+    id: 'apiKey',
+    name: 'apiKey',
+    value: settings.apiKey,
+    suggestEnvVars: true,
+    required: true,
+}) }}
+
+{% if connection %}
+    {% if connection.ok %}
+        <p><span class="status green"></span>{{ 'Connected to {workspace} ({plan} plan).'|t('formcrier', { workspace: connection.workspace.name, plan: connection.workspace.plan|capitalize }) }}</p>
+    {% else %}
+        <p class="error"><span class="status red"></span>{{ connection.message }}</p>
+    {% endif %}
+{% endif %}
+
+{% set sites = connection.sites ?? [] %}
+{% if sites|length > 1 %}
+    {{ forms.selectField({
+        label: 'Formcrier site'|t('formcrier'),
+        instructions: 'Which of your Formcrier sites this Craft install is.'|t('formcrier'),
+        id: 'siteId',
+        name: 'siteId',
+        value: settings.siteId,
+        options: [{ label: 'Match by domain'|t('formcrier'), value: '' }]|merge(sites|map(s => { label: s.domain, value: s.id })),
+    }) }}
+{% endif %}
+
+{{ forms.autosuggestField({
+    label: 'API URL'|t('formcrier'),
+    instructions: 'Leave empty. Only change it to point at a Formcrier staging or local copy.'|t('formcrier'),
+    id: 'apiUrl',
+    name: 'apiUrl',
+    value: settings.apiUrl,
+    suggestEnvVars: true,
+    placeholder: 'https://api.formcrier.com',
+}) }}
+
+<hr>
+<p>{{ 'Then switch Formcrier on for each form: in Formie, the form’s Integrations tab; in Freeform, add it under Settings → Integrations → Webhooks and switch it on in the form. Send a test alert from <a href="{url}">Utilities → Formcrier</a>.'|t('formcrier', { url: cpUrl('utilities/formcrier') })|raw }}</p>

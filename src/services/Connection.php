@@ -1,0 +1,105 @@
+<?php
+
+namespace formcrier\craft\services;
+
+use Craft;
+use craft\base\Component;
+use formcrier\craft\api\Client;
+use formcrier\craft\api\Response;
+use formcrier\craft\Formcrier;
+
+/**
+ * Which workspace and site the key belongs to (GET /me, cached for ten minutes),
+ * and whether sending has stopped because the key or plan doesn't allow it.
+ */
+class Connection extends Component
+{
+    private const CACHE = 'formcrier.me';
+
+    private const BLOCKED = 'formcrier.blocked';
+
+    /**
+     * @return array<string, mixed> `ok`, plus the /me answer or `error` and `message`.
+     */
+    public function get(bool $refresh = false): array
+    {
+        $cache = Craft::$app->getCache();
+        $cached = $cache->get(self::CACHE);
+        if (!$refresh && is_array($cached)) {
+            return $cached;
+        }
+
+        $response = (new Client())->me();
+        $result = $response->ok()
+            ? ['ok' => true] + $response->body
+            : ['ok' => false, 'error' => $response->errorCode(), 'message' => $response->message()];
+
+        if ($response->ok()) {
+            $cache->delete(self::BLOCKED);
+        } elseif ($response->blocksSending()) {
+            $this->block($response);
+        }
+
+        $cache->set(self::CACHE, $result, $response->ok() || $response->blocksSending() ? 600 : 60);
+
+        return $result;
+    }
+
+    public function forget(): void
+    {
+        Craft::$app->getCache()->delete(self::CACHE);
+        Craft::$app->getCache()->delete(self::BLOCKED);
+    }
+
+    /**
+     * The Formcrier site this Craft install sends to: the one in the settings,
+     * else the one matching the primary site's domain, else the only one.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function site(): ?array
+    {
+        $sites = $this->get()['sites'] ?? [];
+        if (!is_array($sites) || $sites === []) {
+            return null;
+        }
+
+        $chosen = Formcrier::getInstance()->getSettings()->siteId;
+        $host = $this->normaliseHost((string) parse_url((string) Craft::$app->getSites()->getPrimarySite()->getBaseUrl(), PHP_URL_HOST));
+
+        foreach ($sites as $site) {
+            if ($chosen !== '' && ($site['id'] ?? '') === $chosen) {
+                return $site;
+            }
+        }
+
+        foreach ($sites as $site) {
+            if ($this->normaliseHost((string) ($site['domain'] ?? '')) === $host) {
+                return $site;
+            }
+        }
+
+        return count($sites) === 1 ? $sites[0] : null;
+    }
+
+    /**
+     * @return array{error: string, message: string}|null
+     */
+    public function blocked(): ?array
+    {
+        $blocked = Craft::$app->getCache()->get(self::BLOCKED);
+
+        return is_array($blocked) ? $blocked : null;
+    }
+
+    public function block(Response $response): void
+    {
+        // Checked again within a day, in case the plan changed without the settings being saved.
+        Craft::$app->getCache()->set(self::BLOCKED, ['error' => $response->errorCode(), 'message' => $response->message()], 86400);
+    }
+
+    private function normaliseHost(string $host): string
+    {
+        return (string) preg_replace('/^www\./', '', strtolower($host));
+    }
+}

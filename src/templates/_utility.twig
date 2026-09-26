@@ -1,0 +1,65 @@
+<h2>{{ 'Connection'|t('formcrier') }}</h2>
+{% if not hasKey %}
+    <p>{{ 'Add your secret key in the <a href="{url}">plugin settings</a> first.'|t('formcrier', { url: cpUrl('settings/plugins/formcrier') })|raw }}</p>
+{% elseif connection.ok ?? false %}
+    <p><span class="status green"></span>{{ 'Connected to {workspace} ({plan} plan).'|t('formcrier', { workspace: connection.workspace.name, plan: connection.workspace.plan|capitalize }) }}
+        {% if site %} {{ 'Sending to {domain}.'|t('formcrier', { domain: site.domain }) }}{% endif %}</p>
+{% else %}
+    <p class="error"><span class="status red"></span>{{ connection.message ?? '' }}</p>
+{% endif %}
+
+{% if blocked %}
+    <p class="error">{{ 'Submissions aren’t being sent: {message}'|t('formcrier', { message: blocked.message }) }}</p>
+{% endif %}
+
+{% if site and site.script_seen_recently ?? false %}
+    <p class="warning">{{ 'The Formcrier script was seen on this site in the last day. Remove the script tag, or add `window.formcrierServer = ["formie", "freeform"]` before it, to avoid double alerts.'|t('formcrier') }}</p>
+{% endif %}
+
+{% if hasKey %}
+    <div class="flex" style="margin: 16px 0 24px">
+        <form method="post">
+            {{ csrfInput() }}
+            {{ actionInput('formcrier/utility/test') }}
+            <button type="submit" class="btn submit">{{ 'Send test alert'|t('formcrier') }}</button>
+        </form>
+        <form method="post">
+            {{ csrfInput() }}
+            {{ actionInput('formcrier/utility/sync') }}
+            <button type="submit" class="btn">{{ 'Sync forms'|t('formcrier') }}</button>
+        </form>
+    </div>
+{% endif %}
+
+{% if known|length %}
+    <h2>{{ 'Forms'|t('formcrier') }}</h2>
+    <p>{{ 'Switch alerts on and off in your Formcrier dashboard.'|t('formcrier') }}</p>
+    <table class="data fullwidth">
+        <thead><tr><th>{{ 'Form'|t('formcrier') }}</th><th>{{ 'Alerts'|t('formcrier') }}</th></tr></thead>
+        <tbody>
+        {% for ref, form in known %}
+            <tr><td>{{ form.name }} <code class="light">{{ ref }}</code></td><td>{% if form.enabled %}<span class="status green"></span>{{ 'On'|t('formcrier') }}{% else %}<span class="status"></span>{{ 'Off'|t('formcrier') }}{% endif %}</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+{% endif %}
+
+<h2 style="margin-top: 24px">{{ 'Recent sends'|t('formcrier') }}</h2>
+{% if sends|length %}
+    <table class="data fullwidth">
+        <thead><tr><th>{{ 'Form'|t('formcrier') }}</th><th>{{ 'Result'|t('formcrier') }}</th><th>{{ 'Attempts'|t('formcrier') }}</th><th>{{ 'When'|t('formcrier') }}</th></tr></thead>
+        <tbody>
+        {% for send in sends %}
+            {% set colour = { sent: 'green', failed: 'red', retrying: 'orange', queued: '', skipped: '' }[send.status] ?? '' %}
+            <tr>
+                <td>{{ send.formName ?: send.formRef }}</td>
+                <td><span class="status {{ colour }}"></span>{{ send.status|capitalize|t('formcrier') }}{% if send.error %}: {{ send.error }}{% endif %}</td>
+                <td>{{ send.attempts }}</td>
+                <td>{{ send.dateCreated|timestamp }}</td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+{% else %}
+    <p>{{ 'Nothing sent yet.'|t('formcrier') }}</p>
+{% endif %}
