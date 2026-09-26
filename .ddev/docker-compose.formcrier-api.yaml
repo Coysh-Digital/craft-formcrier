@@ -1,0 +1,6 @@
+# Lets Craft reach the local Formcrier app (ddev start in ~/www/formcrier) through DDEV's router.
+services:
+  web:
+    external_links:
+      - "ddev-router:api.formcrier.ddev.site"
+      - "ddev-router:formcrier.ddev.site"

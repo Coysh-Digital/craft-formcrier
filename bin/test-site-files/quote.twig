@@ -1,0 +1,7 @@
+<!doctype html><html><head><title>Quote</title></head><body>
+{% set form = freeform.form('quote') %}
+{{ form.renderTag() }}
+{% for field in form.fields %}{{ field.render() }}{% endfor %}
+<button type="submit" data-freeform-action="submit">Send</button>
+{{ form.renderClosingTag() }}
+</body></html>

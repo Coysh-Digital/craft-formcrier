@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Sets up the DDEV Craft test site (https://formcrier-craft.ddev.site, admin / adminadmin)
+# with Formie, Freeform and this plugin, plus a Formie form (/contact) and a Freeform
+# form (/quote) with Formcrier switched on. Start the Formcrier app first (`ddev start`
+# in the Formcrier repo); .ddev/docker-compose.formcrier-api.yaml lets Craft reach it.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+ddev start
+if [ ! -f craft/craft ]; then
+    ddev exec 'composer create-project craftcms/craft /tmp/craftsite --no-interaction --no-scripts -q && mkdir -p craft && cp -a /tmp/craftsite/. craft/ && rm -rf /tmp/craftsite'
+    ddev exec 'cd craft && composer config repositories.formcrier path ".." && composer config minimum-stability dev && composer config prefer-stable true'
+    ddev exec 'cd craft && composer require "formcrier/craft-formcrier:*@dev" "verbb/formie:^3.0" "solspace/craft-freeform:^5.0" -W --no-interaction'
+    ddev exec 'cd craft && ([ -f .env ] || cp .env.example.dev .env) && php craft setup/keys'
+    ddev exec 'cd craft && php craft install --interactive=0 --username=admin --password=adminadmin --email=dave@acmeplumbing.co.uk --site-name="Acme Plumbing" --site-url=https://formcrier-craft.ddev.site --language=en-GB'
+    ddev exec 'cd craft && php craft plugin/install formie && php craft plugin/install freeform && php craft plugin/install formcrier'
+fi
+
+cp bin/test-site-files/*.php bin/test-site-files/*.twig craft/ 2>/dev/null || true
+mkdir -p craft/templates && mv craft/contact.twig craft/quote.twig craft/templates/
+ddev mutagen sync >/dev/null 2>&1 || true
+ddev exec 'cd craft && php craft exec "require \"make-formie-form.php\";"'
+ddev exec 'cd craft && (php craft exec "exit(Solspace\Freeform\Freeform::getInstance()->forms->getFormByHandle(\"quote\") ? 0 : 1);" || php craft exec "require \"make-freeform-form.php\";") && php craft freeform/forms/sites --forms=quote --sites=default'
+
+echo
+echo "Now make a secret key in the local Formcrier app (API keys), add"
+echo "FORMCRIER_API_KEY=\"sk_live_…\" to craft/.env, and run: ddev exec 'cd craft && php craft formcrier/forms/sync'"

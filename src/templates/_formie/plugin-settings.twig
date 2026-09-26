@@ -1,0 +1,6 @@
+{% if connection.ok ?? false %}
+    <p>{{ 'Connected to {workspace}.'|t('formcrier', { workspace: connection.workspace.name }) }}</p>
+{% else %}
+    <p class="error">{{ connection.message ?? 'Not connected.'|t('formcrier') }}</p>
+{% endif %}
+<p>{{ 'The secret key and site are set in the <a href="{url}">Formcrier plugin settings</a>. Switch this integration on in each form’s Integrations tab.'|t('formcrier', { url: cpUrl('settings/plugins/formcrier') })|raw }}</p>
