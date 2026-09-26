@@ -15,7 +15,7 @@ composer require formcrier/craft-formcrier
 php craft plugin/install formcrier
 ```
 
-1. In Formcrier, go to **API keys** and create a secret key.
+1. In Formcrier, go to **Integrations & API keys** and create a secret key.
 2. Add it to `.env`: `FORMCRIER_API_KEY="sk_live_…"`. The plugin setting defaults to `$FORMCRIER_API_KEY`.
 3. Check the connection in **Settings → Plugins → Formcrier**.
 
