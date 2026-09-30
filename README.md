@@ -6,7 +6,7 @@ Get your Formie and Freeform submissions on WhatsApp, SMS, Telegram, Slack, Team
 
 - Craft CMS 5, PHP 8.2+
 - Formie 3 and/or Freeform 5
-- A Formcrier account on the Starter plan or above ([start a free trial](https://formcrier.com))
+- A Formcrier account, free for 10 alerts a month ([create one](https://formcrier.com/register?utm_source=craft-plugin&utm_medium=plugin&utm_campaign=readme))
 
 ## Installation
 
