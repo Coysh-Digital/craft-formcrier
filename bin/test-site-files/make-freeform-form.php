@@ -4,9 +4,6 @@ use Solspace\Freeform\Freeform;
 use Solspace\Freeform\controllers\api\FormsController;
 use Solspace\Freeform\Events\Forms\PersistFormEvent;
 use yii\base\Event;
-use Solspace\Freeform\Models\IntegrationModel;
-use Solspace\Freeform\Records\Form\FormIntegrationRecord;
-use formcrier\craft\integrations\freeform\FormcrierWebhook;
 
 Craft::$app->getUser()->setIdentity(craft\elements\User::find()->admin()->one());
 $gen = Freeform::getInstance()->formGeneration;
@@ -22,23 +19,3 @@ Event::trigger(FormsController::class, FormsController::EVENT_CREATE_FORM, $even
 Event::trigger(FormsController::class, FormsController::EVENT_UPSERT_FORM, $event);
 if ($event->hasErrors()) { print_r($event->getResponseData()); exit(1); }
 echo "freeform form ", $event->getForm()->getId(), "\n";
-
-// The Formcrier webhook integration, switched on for this form.
-
-$service = Freeform::getInstance()->integrations;
-$model = $service->getByHandle('formcrier');
-if (!$model) {
-    $model = IntegrationModel::create('webhooks');
-    $model->name = 'Formcrier';
-    $model->handle = 'formcrier';
-    $model->class = FormcrierWebhook::class;
-    $model->enabled = true;
-    if (!$service->save($model, $model->getIntegrationObject())) { print_r($model->getErrors()); exit(1); }
-}
-$record = new FormIntegrationRecord();
-$record->formId = $event->getForm()->getId();
-$record->integrationId = $model->id;
-$record->enabled = true;
-$record->metadata = '{}';
-$record->save();
-echo "integration {$model->id} on form {$record->formId}\n";

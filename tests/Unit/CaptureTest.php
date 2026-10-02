@@ -51,5 +51,8 @@ final class CaptureTest extends TestCase
         $this->assertSame('failed', Sends::outcome(new Response(503), 6));
         $this->assertSame('failed', Sends::outcome(new Response(422, ['error' => 'invalid']), 1));
         $this->assertTrue((new Response(403, ['error' => 'plan_upgrade_required']))->blocksSending());
+        $this->assertTrue((new Response(401, ['error' => 'unauthenticated']))->blocksSending());
+        // No key yet (the client's own answer) mustn't stop sending once a key is added.
+        $this->assertFalse((new Response(401, ['error' => 'no_key']))->blocksSending());
     }
 }

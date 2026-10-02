@@ -5,21 +5,22 @@ namespace formcrier\craft\integrations;
 use Craft;
 use craft\elements\Asset;
 use formcrier\craft\Formcrier;
-use formcrier\craft\integrations\freeform\FormcrierWebhook;
 use formcrier\craft\support\Capture;
 use Solspace\Freeform\controllers\api\FormsController;
-use Solspace\Freeform\Events\Integrations\RegisterIntegrationTypesEvent;
+use Solspace\Freeform\Elements\Submission;
+use Solspace\Freeform\Events\Submissions\ProcessSubmissionEvent;
 use Solspace\Freeform\Fields\Implementations\FileUploadField;
 use Solspace\Freeform\Fields\Implementations\Pro\PasswordField;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform as FreeformPlugin;
-use Solspace\Freeform\Services\Integrations\IntegrationsService;
 use yii\base\Event;
 
 /**
- * Freeform (5.x). Formcrier is a webhook-type integration (no edition needed),
- * added under Freeform → Settings → Integrations → Webhooks and switched on per
- * form. Freeform skips spam before webhooks run. Ref: freeform-{handle}.
+ * Freeform (5.x, every edition). Every form is synced to Formcrier, switched off,
+ * and submissions are sent for the forms switched on there, like the WordPress
+ * plugin. We listen where Freeform runs its own integrations (after any delayed
+ * spam check) rather than registering one, because older Freeform 5 versions
+ * only load integrations in the Pro edition. Ref: freeform-{handle}.
  * Keys: the field handles, as the script sees them.
  */
 final class Freeform
@@ -35,17 +36,27 @@ final class Freeform
             return;
         }
 
-        Event::on(IntegrationsService::class, IntegrationsService::EVENT_REGISTER_INTEGRATION_TYPES, function(RegisterIntegrationTypesEvent $event) {
-            $event->addType(FormcrierWebhook::class);
+        Event::on(Submission::class, Submission::EVENT_PROCESS_SUBMISSION, function(ProcessSubmissionEvent $event) {
+            $form = $event->getForm();
+            if ($form->isMarkedAsSpam()) {
+                return;
+            }
+
+            Formcrier::getInstance()->sends->push(self::capture($form, $event->getSubmission()));
         });
 
-        Event::on(FormsController::class, FormsController::EVENT_AFTER_SAVE_FORM, fn() => Formcrier::getInstance()->formSync->run());
+        // The form-save event was renamed in Freeform 5.11.
+        $saved = defined(FormsController::class . '::EVENT_AFTER_SAVE_FORM') ? 'EVENT_AFTER_SAVE_FORM' : 'EVENT_UPSERT_FORM';
+        if (defined(FormsController::class . '::' . $saved)) {
+            Event::on(FormsController::class, constant(FormsController::class . '::' . $saved), fn() => Formcrier::getInstance()->formSync->run());
+        }
     }
 
-    public static function capture(Form $form): Capture
+    public static function capture(Form $form, ?Submission $submission = null): Capture
     {
+        $submission ??= $form->getSubmission();
         $capture = new Capture('freeform', 'freeform-' . $form->getHandle(), $form->getName());
-        $fields = $form->getSubmission()?->getFieldCollection() ?? $form->getLayout()->getFields();
+        $fields = $submission?->getFieldCollection() ?? $form->getLayout()->getFields();
 
         foreach ($fields->getStorableFields() as $field) {
             if (class_exists(PasswordField::class) && $field instanceof PasswordField) {
@@ -59,7 +70,7 @@ final class Freeform
             $capture->add((string) $field->getHandle(), $field->getLabel(), $field->getType(), $value);
         }
 
-        $capture->ip = $form->getSubmission()?->ip;
+        $capture->ip = $submission?->ip;
 
         return $capture;
     }

@@ -33,12 +33,24 @@
 
 {% if known|length %}
     <h2>{{ 'Forms'|t('formcrier') }}</h2>
-    <p>{{ 'Switch alerts on and off in your Formcrier dashboard.'|t('formcrier') }}</p>
+    <p>{{ 'New forms start switched off. Switch on the ones you want alerts for, here or in your Formcrier dashboard.'|t('formcrier') }}</p>
     <table class="data fullwidth">
-        <thead><tr><th>{{ 'Form'|t('formcrier') }}</th><th>{{ 'Alerts'|t('formcrier') }}</th></tr></thead>
+        <thead><tr><th>{{ 'Form'|t('formcrier') }}</th><th>{{ 'Alerts'|t('formcrier') }}</th><th></th></tr></thead>
         <tbody>
         {% for ref, form in known %}
-            <tr><td>{{ form.name }} <code class="light">{{ ref }}</code></td><td>{% if form.enabled %}<span class="status green"></span>{{ 'On'|t('formcrier') }}{% else %}<span class="status"></span>{{ 'Off'|t('formcrier') }}{% endif %}</td></tr>
+            <tr>
+                <td>{{ form.name }} <code class="light">{{ ref }}</code></td>
+                <td>{% if form.enabled %}<span class="status green"></span>{{ 'On'|t('formcrier') }}{% else %}<span class="status"></span>{{ 'Off'|t('formcrier') }}{% endif %}</td>
+                <td class="thin">
+                    <form method="post">
+                        {{ csrfInput() }}
+                        {{ actionInput('formcrier/utility/toggle') }}
+                        {{ hiddenInput('ref', ref) }}
+                        {{ hiddenInput('enabled', form.enabled ? '0' : '1') }}
+                        <button type="submit" class="btn small">{{ form.enabled ? 'Switch off'|t('formcrier') : 'Switch on'|t('formcrier') }}</button>
+                    </form>
+                </td>
+            </tr>
         {% endfor %}
         </tbody>
     </table>

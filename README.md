@@ -19,20 +19,18 @@ php craft plugin/install formcrier
 2. Add it to `.env`: `FORMCRIER_API_KEY="sk_live_…"`. The plugin setting defaults to `$FORMCRIER_API_KEY`.
 3. Check the connection in **Settings → Plugins → Formcrier**.
 
-## Formie
+## Choosing forms
 
-In **Formie → Settings → Integrations → Miscellaneous**, add a **Formcrier** integration. Then switch it on in each form's **Integrations** tab.
+Open **Utilities → Formcrier**. Your Formie and Freeform forms are listed there, and in your Formcrier dashboard, switched off. Switch on the ones you want alerts for, then press **Send test alert**.
 
-## Freeform
-
-In **Freeform → Settings → Integrations → Webhooks**, add a **Formcrier** integration. Then switch it on in each form's integration settings. Works with every Freeform edition.
+Forms are synced again whenever you save one. It works with every edition of Formie 3 and Freeform 5, and needs no setup inside either. A multi-page form alerts you once, when the last page is submitted.
 
 ## How it sends
 
-Submissions are sent from Craft's queue, so visitors never wait. If Formcrier can't be reached, the job tries again after 1 minute, 5 minutes, 30 minutes, 2 hours and 6 hours. Each submission is sent at most once. Spam is never sent.
+Submissions are sent from Craft's queue, so visitors never wait. If Formcrier can't be reached, the job tries again after 1 minute, 5 minutes, 30 minutes, 2 hours and 6 hours. Each submission is sent at most once. Submissions Formie or Freeform mark as spam are never sent.
 
 Passwords, payment card numbers, and security and captcha tokens are removed before anything leaves your site.
 
-**Utilities → Formcrier** shows the connection, your forms and whether their alerts are on, the recent sends (never their content), and has **Send test alert** and **Sync forms** buttons. `php craft formcrier/forms/sync` syncs forms from the command line.
+**Utilities → Formcrier** shows the connection, your forms with a switch for each, the recent sends (never their content), and has **Send test alert** and **Sync forms** buttons. `php craft formcrier/forms/sync` syncs forms from the command line.
 
 If the Formcrier script is also on the site, remove it, or add `window.formcrierServer = ["formie", "freeform"]` before it, so you don't get two alerts.

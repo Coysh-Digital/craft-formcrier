@@ -30,10 +30,10 @@ final class Response
         return $this->status === 0 || $this->status === 429 || $this->status >= 500;
     }
 
-    /** The key is wrong or the plan doesn't include plugins. */
+    /** Formcrier refused the key, or the plan doesn't allow it. (No key at all isn't a refusal.) */
     public function blocksSending(): bool
     {
-        return $this->status === 401 || ($this->status === 403 && $this->errorCode() === 'plan_upgrade_required');
+        return ($this->status === 401 && $this->errorCode() !== 'no_key') || ($this->status === 403 && $this->errorCode() === 'plan_upgrade_required');
     }
 
     public function errorCode(): string
