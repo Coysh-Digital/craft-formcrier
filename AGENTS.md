@@ -4,9 +4,10 @@ The Craft 5 plugin (`formcrier/craft-formcrier`, handle `formcrier`) that sends 
 
 ## What it does
 
-- **Formie:** `integrations/formie/FormcrierIntegration` is a Miscellaneous integration, switched on per form. `sendPayload()` skips spam and hands the submission to `Sends::push()`.
-- **Freeform:** `integrations/freeform/FormcrierWebhook` is a webhook-type integration with no edition restriction. Freeform skips spam before webhooks run.
-- `integrations/Formie.php` and `Freeform.php` do the registering, capturing and form listing. They're safe to load without the form plugin. The classes that extend Formie or Freeform live in the subfolders, and load only when those plugins exist.
+- **No integrations to set up.** Every form is synced to Formcrier switched off (`FormSync`), and `Sends::push()` sends only the forms switched on there, like the WordPress plugin. Utilities → Formcrier switches them (`PATCH /forms/{id}`).
+- **Formie:** listens to `Submissions::EVENT_AFTER_SUBMISSION`, skipping failed, spam and incomplete (multi-page) submissions.
+- **Freeform:** listens to `Submission::EVENT_PROCESS_SUBMISSION`, where Freeform runs its own integrations (after any delayed spam check), skipping spam like its webhooks do. Don't register a Freeform integration: before 5.11 they only load in the Pro edition. The form-save event was renamed in 5.11, so it's looked up with `defined()`. coysh.digital runs 5.10 Express; test there when this changes.
+- `integrations/Formie.php` and `Freeform.php` do the hooking, capturing and form listing. They're safe to load without the form plugin.
 - `Sends::push()` records a send (`formcrier_sends`, no content) and queues `jobs/SendSubmission`. The job posts to `POST /api/v1/submissions` with the send's UUID as `Idempotency-Key`. On a timeout, a 429 or a 5xx it re-queues itself with a delay (1m, 5m, 30m, 2h, 6h). A 401 or `plan_upgrade_required` stops sending (`Connection::block()`).
 - `FormSync` sends every form to `PUT /api/v1/forms/sync` when a form is saved, from the utility, and via `php craft formcrier/forms/sync`. Forms known to be switched off aren't sent. A "switched off" answer older than 10 minutes is checked again in the job, because forms are switched on in the Formcrier dashboard.
 - The key is an env setting (`$FORMCRIER_API_KEY`). `FORMCRIER_API_URL` or the `apiUrl` setting points the plugin at staging or a local copy.
