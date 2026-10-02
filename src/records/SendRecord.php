@@ -12,7 +12,7 @@ use craft\db\ActiveRecord;
  * @property string $plugin
  * @property string $formRef
  * @property string $formName
- * @property string $status queued, retrying, sent or failed
+ * @property string $status queued, retrying, sent, failed or skipped
  * @property int $attempts
  * @property string|null $error
  * @property string $dateCreated

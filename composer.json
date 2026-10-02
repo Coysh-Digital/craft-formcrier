@@ -7,6 +7,8 @@
     "homepage": "https://formcrier.com/integrations/craft",
     "support": {
         "email": "hello@formcrier.com",
+        "issues": "https://github.com/Coysh-Digital/craft-formcrier/issues",
+        "source": "https://github.com/Coysh-Digital/craft-formcrier",
         "docs": "https://formcrier.com/docs/craft"
     },
     "authors": [
@@ -38,6 +40,7 @@
         "developer": "Formcrier",
         "developerUrl": "https://formcrier.com",
         "documentationUrl": "https://formcrier.com/docs/craft",
+        "changelogUrl": "https://raw.githubusercontent.com/Coysh-Digital/craft-formcrier/main/CHANGELOG.md",
         "class": "formcrier\\craft\\Formcrier"
     },
     "config": {

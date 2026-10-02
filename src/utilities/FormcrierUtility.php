@@ -31,6 +31,11 @@ class FormcrierUtility extends Utility
         $plugin = Formcrier::getInstance();
         $hasKey = $plugin->getSettings()->getApiKey() !== '';
 
+        // Show new forms (and switches changed in the dashboard) without a press of Sync forms.
+        if ($hasKey && !$plugin->formSync->isFresh()) {
+            $plugin->formSync->run();
+        }
+
         return Craft::$app->getView()->renderTemplate('formcrier/_utility', [
             'hasKey' => $hasKey,
             'connection' => $hasKey ? $plugin->connection->get() : null,

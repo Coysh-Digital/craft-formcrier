@@ -39,6 +39,12 @@ class Client
         return $this->request('PUT', '/forms/sync', $payload);
     }
 
+    /** PATCH /forms/{id}: switches a form's alerts on or off. */
+    public function setFormEnabled(string $formId, bool $enabled): Response
+    {
+        return $this->request('PATCH', '/forms/' . rawurlencode($formId), ['enabled' => $enabled]);
+    }
+
     /** POST /test: a test alert to every connected destination. */
     public function testAlert(): Response
     {

@@ -5,20 +5,20 @@ namespace formcrier\craft\integrations;
 use Craft;
 use craft\events\ModelEvent;
 use formcrier\craft\Formcrier;
-use formcrier\craft\integrations\formie\FormcrierIntegration;
 use formcrier\craft\support\Capture;
 use verbb\formie\base\CosmeticFieldInterface;
 use verbb\formie\elements\Form;
 use verbb\formie\elements\Submission;
-use verbb\formie\events\RegisterIntegrationsEvent;
+use verbb\formie\events\SubmissionEvent;
 use verbb\formie\fields\Password;
-use verbb\formie\services\Integrations;
+use verbb\formie\services\Submissions;
 use yii\base\Event;
 
 /**
- * Formie (3.x). Formcrier is a Miscellaneous integration, switched on per form
- * in the form's Integrations tab. Ref: formie-{handle}. Keys: fields[{handle}],
- * as the script sees them.
+ * Formie (3.x). Every form is synced to Formcrier, switched off, and finished
+ * submissions are sent for the forms switched on there, like Freeform and the
+ * WordPress plugin. Spam, incomplete pages and failed payments aren't sent.
+ * Ref: formie-{handle}. Keys: fields[{handle}], as the script sees them.
  */
 final class Formie
 {
@@ -33,8 +33,16 @@ final class Formie
             return;
         }
 
-        Event::on(Integrations::class, Integrations::EVENT_REGISTER_INTEGRATIONS, function(RegisterIntegrationsEvent $event) {
-            $event->miscellaneous[] = FormcrierIntegration::class;
+        Event::on(Submissions::class, Submissions::EVENT_AFTER_SUBMISSION, function(SubmissionEvent $event) {
+            $submission = $event->submission;
+            if (!$event->success || !$submission instanceof Submission || $submission->isSpam || $submission->isIncomplete) {
+                return;
+            }
+
+            $capture = self::capture($submission);
+            if ($capture !== null) {
+                Formcrier::getInstance()->sends->push($capture);
+            }
         });
 
         Event::on(Form::class, Form::EVENT_AFTER_SAVE, function(ModelEvent $event) {

@@ -10,7 +10,8 @@ use formcrier\craft\Formcrier;
 
 /**
  * Which workspace and site the key belongs to (GET /me, cached for ten minutes),
- * and whether sending has stopped because the key or plan doesn't allow it.
+ * and whether sending has stopped because the key or plan doesn't allow it. Both
+ * are remembered per key, so a new key in .env is used straight away.
  */
 class Connection extends Component
 {
@@ -24,7 +25,7 @@ class Connection extends Component
     public function get(bool $refresh = false): array
     {
         $cache = Craft::$app->getCache();
-        $cached = $cache->get(self::CACHE);
+        $cached = $cache->get($this->cacheKey(self::CACHE));
         if (!$refresh && is_array($cached)) {
             return $cached;
         }
@@ -35,20 +36,20 @@ class Connection extends Component
             : ['ok' => false, 'error' => $response->errorCode(), 'message' => $response->message()];
 
         if ($response->ok()) {
-            $cache->delete(self::BLOCKED);
+            $cache->delete($this->cacheKey(self::BLOCKED));
         } elseif ($response->blocksSending()) {
             $this->block($response);
         }
 
-        $cache->set(self::CACHE, $result, $response->ok() || $response->blocksSending() ? 600 : 60);
+        $cache->set($this->cacheKey(self::CACHE), $result, $response->ok() || $response->blocksSending() ? 600 : 60);
 
         return $result;
     }
 
     public function forget(): void
     {
-        Craft::$app->getCache()->delete(self::CACHE);
-        Craft::$app->getCache()->delete(self::BLOCKED);
+        Craft::$app->getCache()->delete($this->cacheKey(self::CACHE));
+        Craft::$app->getCache()->delete($this->cacheKey(self::BLOCKED));
     }
 
     /**
@@ -87,7 +88,7 @@ class Connection extends Component
      */
     public function blocked(): ?array
     {
-        $blocked = Craft::$app->getCache()->get(self::BLOCKED);
+        $blocked = Craft::$app->getCache()->get($this->cacheKey(self::BLOCKED));
 
         return is_array($blocked) ? $blocked : null;
     }
@@ -95,7 +96,13 @@ class Connection extends Component
     public function block(Response $response): void
     {
         // Checked again within a day, in case the plan changed without the settings being saved.
-        Craft::$app->getCache()->set(self::BLOCKED, ['error' => $response->errorCode(), 'message' => $response->message()], 86400);
+        Craft::$app->getCache()->set($this->cacheKey(self::BLOCKED), ['error' => $response->errorCode(), 'message' => $response->message()], 86400);
+    }
+
+    /** A cache key for the current secret key, which itself is never stored. */
+    private function cacheKey(string $name): string
+    {
+        return $name . '.' . substr(hash('sha256', Formcrier::getInstance()->getSettings()->getApiKey()), 0, 16);
     }
 
     private function normaliseHost(string $host): string

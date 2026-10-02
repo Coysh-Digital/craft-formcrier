@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Sets up the DDEV Craft test site (https://formcrier-craft.ddev.site, admin / adminadmin)
 # with Formie, Freeform and this plugin, plus a Formie form (/contact) and a Freeform
-# form (/quote) with Formcrier switched on. Start the Formcrier app first (`ddev start`
+# form (/quote). Start the Formcrier app first (`ddev start`
 # in the Formcrier repo); .ddev/docker-compose.formcrier-api.yaml lets Craft reach it.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -24,4 +24,4 @@ ddev exec 'cd craft && (php craft exec "exit(Solspace\Freeform\Freeform::getInst
 
 echo
 echo "Now make a secret key in the local Formcrier app (Integrations & API keys), add"
-echo "FORMCRIER_API_KEY=\"sk_live_…\" to craft/.env, and run: ddev exec 'cd craft && php craft formcrier/forms/sync'"
+echo "FORMCRIER_API_KEY=\"sk_live_…\" to craft/.env, then switch the forms on in Utilities → Formcrier."

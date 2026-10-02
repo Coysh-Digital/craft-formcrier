@@ -87,6 +87,25 @@ class FormSync extends Component
         return !isset($known[$ref]) || $known[$ref]['enabled'];
     }
 
+    /**
+     * Switches a form on or off in Formcrier, and remembers the answer.
+     */
+    public function setEnabled(string $ref, bool $enabled): Response
+    {
+        $known = $this->known();
+        if (!isset($known[$ref])) {
+            return new Response(404, ['error' => 'not_found', 'message' => Craft::t('formcrier', 'Sync forms first.')]);
+        }
+
+        $response = (new Client())->setFormEnabled($known[$ref]['id'], $enabled);
+        if ($response->ok()) {
+            $known[$ref]['enabled'] = (bool) ($response->body['form']['enabled'] ?? $enabled);
+            Craft::$app->getCache()->set(self::CACHE, $known, 0);
+        }
+
+        return $response;
+    }
+
     /** Whether a switched-off answer is recent enough to trust. */
     public function isFresh(): bool
     {

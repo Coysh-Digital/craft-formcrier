@@ -38,6 +38,24 @@ class UtilityController extends Controller
             : Craft::t('formcrier', '{count} test alerts sent. Check each destination.', ['count' => $sent]));
     }
 
+    /** Switches a form's alerts on or off. */
+    public function actionToggle(): Response
+    {
+        $ref = (string) $this->request->getRequiredBodyParam('ref');
+        $enabled = (bool) $this->request->getRequiredBodyParam('enabled');
+        $response = Formcrier::getInstance()->formSync->setEnabled($ref, $enabled);
+
+        if (!$response->ok()) {
+            return $this->asFailure($response->message());
+        }
+
+        $name = (string) ($response->body['form']['name'] ?? $ref);
+
+        return $this->asSuccess($enabled
+            ? Craft::t('formcrier', 'Alerts are on for {form}.', ['form' => $name])
+            : Craft::t('formcrier', 'Alerts are off for {form}.', ['form' => $name]));
+    }
+
     /** Sends the forms to Formcrier now, and checks the key again. */
     public function actionSync(): Response
     {
