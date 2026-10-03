@@ -14,6 +14,7 @@ class Install extends Migration
                 'id' => $this->primaryKey(),
                 'uuid' => $this->char(36)->notNull(),
                 'plugin' => $this->string(32)->notNull(),
+                'externalId' => $this->string(64),
                 'formRef' => $this->string(190)->notNull(),
                 'formName' => $this->string(190)->notNull()->defaultValue(''),
                 'status' => $this->string(16)->notNull(),
@@ -24,6 +25,7 @@ class Install extends Migration
                 'uid' => $this->uid(),
             ]);
             $this->createIndex(null, SendRecord::TABLE, ['uuid'], true);
+            $this->createIndex(null, SendRecord::TABLE, ['plugin', 'externalId']);
             $this->createIndex(null, SendRecord::TABLE, ['dateCreated']);
         }
 

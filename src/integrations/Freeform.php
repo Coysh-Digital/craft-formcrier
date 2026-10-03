@@ -13,15 +13,16 @@ use Solspace\Freeform\Fields\Implementations\FileUploadField;
 use Solspace\Freeform\Fields\Implementations\Pro\PasswordField;
 use Solspace\Freeform\Form\Form;
 use Solspace\Freeform\Freeform as FreeformPlugin;
+use Solspace\Freeform\Services\FormsService;
 use yii\base\Event;
 
 /**
  * Freeform (5.x, every edition). Every form is synced to Formcrier, switched off,
  * and submissions are sent for the forms switched on there, like the WordPress
  * plugin. We listen where Freeform runs its own integrations (after any delayed
- * spam check) rather than registering one, because older Freeform 5 versions
- * only load integrations in the Pro edition. Ref: freeform-{handle}.
- * Keys: the field handles, as the script sees them.
+ * spam check) rather than registering one: integrations are a Pro feature, and
+ * the event fires in every edition. Ref: freeform-{handle}. Keys: the field
+ * handles, as the script sees them.
  */
 final class Freeform
 {
@@ -36,19 +37,26 @@ final class Freeform
             return;
         }
 
+        // Fires for spam too when the spam folder is on, so the check matters.
         Event::on(Submission::class, Submission::EVENT_PROCESS_SUBMISSION, function(ProcessSubmissionEvent $event) {
             $form = $event->getForm();
-            if ($form->isMarkedAsSpam()) {
+            $submission = $event->getSubmission();
+            if ($form->isMarkedAsSpam() || $submission->isSpam) {
                 return;
             }
 
-            Formcrier::getInstance()->sends->push(self::capture($form, $event->getSubmission()));
+            Formcrier::getInstance()->sends->push(self::capture($form, $submission));
         });
 
-        // The form-save event was renamed in Freeform 5.11.
+        // Freeform 5.11 added an event after the form is saved; earlier versions have the upsert one.
         $saved = defined(FormsController::class . '::EVENT_AFTER_SAVE_FORM') ? 'EVENT_AFTER_SAVE_FORM' : 'EVENT_UPSERT_FORM';
         if (defined(FormsController::class . '::' . $saved)) {
-            Event::on(FormsController::class, constant(FormsController::class . '::' . $saved), fn() => Formcrier::getInstance()->formSync->run());
+            Event::on(FormsController::class, constant(FormsController::class . '::' . $saved), fn() => Formcrier::getInstance()->formSync->queue());
+        }
+
+        // Inherited from Freeform's BaseService, so it's looked up the same way.
+        if (defined(FormsService::class . '::EVENT_AFTER_DELETE')) {
+            Event::on(FormsService::class, constant(FormsService::class . '::EVENT_AFTER_DELETE'), fn() => Formcrier::getInstance()->formSync->queue());
         }
     }
 
@@ -56,6 +64,8 @@ final class Freeform
     {
         $submission ??= $form->getSubmission();
         $capture = new Capture('freeform', 'freeform-' . $form->getHandle(), $form->getName());
+        // Null when the form doesn't store submissions; then nothing stops a repeat, and Freeform doesn't repeat.
+        $capture->externalId = $submission !== null && $submission->id !== null ? (string) $submission->id : null;
         $fields = $submission?->getFieldCollection() ?? $form->getLayout()->getFields();
 
         foreach ($fields->getStorableFields() as $field) {
@@ -70,6 +80,7 @@ final class Freeform
             $capture->add((string) $field->getHandle(), $field->getLabel(), $field->getType(), $value);
         }
 
+        // Freeform's own "collect IP" setting decides; nothing is taken from the request.
         $capture->ip = $submission?->ip;
 
         return $capture;

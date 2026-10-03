@@ -23,7 +23,7 @@ class FormcrierUtility extends Utility
 
     public static function icon(): ?string
     {
-        return '@formcrier/craft/icons/formcrier.svg';
+        return '@formcrier/craft/icon-mask.svg';
     }
 
     public static function contentHtml(): string

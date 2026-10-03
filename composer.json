@@ -1,9 +1,20 @@
 {
     "name": "formcrier/craft-formcrier",
-    "description": "Send Formie and Freeform submissions to Formcrier: WhatsApp, SMS, Telegram, Slack, Teams or email alerts within seconds.",
+    "description": "Send Formie, Freeform, Contact Form and custom form submissions to Formcrier: WhatsApp, SMS, Telegram, Slack, Teams or email alerts within seconds.",
     "type": "craft-plugin",
     "license": "MIT",
-    "keywords": ["craft", "cms", "craftcms", "craft-plugin", "formie", "freeform", "whatsapp", "notifications"],
+    "keywords": [
+        "craft",
+        "cms",
+        "craftcms",
+        "craft-plugin",
+        "formie",
+        "freeform",
+        "contact-form",
+        "forms",
+        "whatsapp",
+        "notifications"
+    ],
     "homepage": "https://formcrier.com/integrations/craft",
     "support": {
         "email": "hello@formcrier.com",
@@ -12,7 +23,10 @@
         "docs": "https://formcrier.com/docs/craft"
     },
     "authors": [
-        {"name": "Formcrier", "homepage": "https://formcrier.com"}
+        {
+            "name": "Formcrier",
+            "homepage": "https://formcrier.com"
+        }
     ],
     "require": {
         "php": "^8.2",
@@ -23,6 +37,11 @@
         "craftcms/phpstan": "dev-main",
         "phpstan/phpstan": "^2.2",
         "phpunit/phpunit": "^11.0"
+    },
+    "suggest": {
+        "verbb/formie": "Formie 3 forms are sent to Formcrier with nothing to set up",
+        "solspace/craft-freeform": "Freeform 5 forms are sent to Formcrier with nothing to set up",
+        "craftcms/contact-form": "Contact Form submissions are sent to Formcrier with nothing to set up"
     },
     "autoload": {
         "psr-4": {
@@ -60,6 +79,10 @@
         "fix": "ecs check --ansi --fix",
         "analyse": "phpstan --memory-limit=1G",
         "test": "phpunit",
-        "check": ["@lint", "@analyse", "@test"]
+        "check": [
+            "@lint",
+            "@analyse",
+            "@test"
+        ]
     }
 }

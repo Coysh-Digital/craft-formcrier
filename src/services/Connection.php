@@ -25,7 +25,7 @@ class Connection extends Component
     public function get(bool $refresh = false): array
     {
         $cache = Craft::$app->getCache();
-        $cached = $cache->get($this->cacheKey(self::CACHE));
+        $cached = $cache->get(self::cacheKey(self::CACHE));
         if (!$refresh && is_array($cached)) {
             return $cached;
         }
@@ -36,29 +36,30 @@ class Connection extends Component
             : ['ok' => false, 'error' => $response->errorCode(), 'message' => $response->message()];
 
         if ($response->ok()) {
-            $cache->delete($this->cacheKey(self::BLOCKED));
+            $cache->delete(self::cacheKey(self::BLOCKED));
         } elseif ($response->blocksSending()) {
             $this->block($response);
         }
 
-        $cache->set($this->cacheKey(self::CACHE), $result, $response->ok() || $response->blocksSending() ? 600 : 60);
+        $cache->set(self::cacheKey(self::CACHE), $result, $response->ok() || $response->blocksSending() ? 600 : 60);
 
         return $result;
     }
 
     public function forget(): void
     {
-        Craft::$app->getCache()->delete($this->cacheKey(self::CACHE));
-        Craft::$app->getCache()->delete($this->cacheKey(self::BLOCKED));
+        Craft::$app->getCache()->delete(self::cacheKey(self::CACHE));
+        Craft::$app->getCache()->delete(self::cacheKey(self::BLOCKED));
     }
 
     /**
      * The Formcrier site this Craft install sends to: the one in the settings,
-     * else the one matching the primary site's domain, else the only one.
+     * else the one matching the given host (or the primary site's), else the only one.
      *
+     * @param string|null $host The host the form was submitted on, when known.
      * @return array<string, mixed>|null
      */
-    public function site(): ?array
+    public function site(?string $host = null): ?array
     {
         $sites = $this->get()['sites'] ?? [];
         if (!is_array($sites) || $sites === []) {
@@ -66,17 +67,21 @@ class Connection extends Component
         }
 
         $chosen = Formcrier::getInstance()->getSettings()->siteId;
-        $host = $this->normaliseHost((string) parse_url((string) Craft::$app->getSites()->getPrimarySite()->getBaseUrl(), PHP_URL_HOST));
-
         foreach ($sites as $site) {
             if ($chosen !== '' && ($site['id'] ?? '') === $chosen) {
                 return $site;
             }
         }
 
-        foreach ($sites as $site) {
-            if ($this->normaliseHost((string) ($site['domain'] ?? '')) === $host) {
-                return $site;
+        $hosts = array_filter([
+            $this->normaliseHost((string) $host),
+            $this->normaliseHost((string) parse_url((string) Craft::$app->getSites()->getPrimarySite()->getBaseUrl(), PHP_URL_HOST)),
+        ]);
+        foreach ($hosts as $wanted) {
+            foreach ($sites as $site) {
+                if ($this->normaliseHost((string) ($site['domain'] ?? '')) === $wanted) {
+                    return $site;
+                }
             }
         }
 
@@ -88,7 +93,7 @@ class Connection extends Component
      */
     public function blocked(): ?array
     {
-        $blocked = Craft::$app->getCache()->get($this->cacheKey(self::BLOCKED));
+        $blocked = Craft::$app->getCache()->get(self::cacheKey(self::BLOCKED));
 
         return is_array($blocked) ? $blocked : null;
     }
@@ -96,11 +101,11 @@ class Connection extends Component
     public function block(Response $response): void
     {
         // Checked again within a day, in case the plan changed without the settings being saved.
-        Craft::$app->getCache()->set($this->cacheKey(self::BLOCKED), ['error' => $response->errorCode(), 'message' => $response->message()], 86400);
+        Craft::$app->getCache()->set(self::cacheKey(self::BLOCKED), ['error' => $response->errorCode(), 'message' => $response->message()], 86400);
     }
 
     /** A cache key for the current secret key, which itself is never stored. */
-    private function cacheKey(string $name): string
+    public static function cacheKey(string $name): string
     {
         return $name . '.' . substr(hash('sha256', Formcrier::getInstance()->getSettings()->getApiKey()), 0, 16);
     }

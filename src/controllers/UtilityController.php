@@ -9,20 +9,25 @@ use formcrier\craft\Formcrier;
 use yii\web\Response;
 
 /**
- * The utility's buttons.
+ * The utility's buttons. They post back to the utility page, so a failure
+ * returns null and Craft shows the error flash there.
  */
 class UtilityController extends Controller
 {
     public function beforeAction($action): bool
     {
+        if (!parent::beforeAction($action)) {
+            return false;
+        }
+
         $this->requirePostRequest();
         $this->requirePermission('utility:formcrier');
 
-        return parent::beforeAction($action);
+        return true;
     }
 
     /** A test alert to every connected destination. */
-    public function actionTest(): Response
+    public function actionTest(): ?Response
     {
         $response = (new Client())->testAlert();
         $sent = (int) ($response->body['sent'] ?? 0);
@@ -39,7 +44,7 @@ class UtilityController extends Controller
     }
 
     /** Switches a form's alerts on or off. */
-    public function actionToggle(): Response
+    public function actionToggle(): ?Response
     {
         $ref = (string) $this->request->getRequiredBodyParam('ref');
         $enabled = (bool) $this->request->getRequiredBodyParam('enabled');
@@ -57,7 +62,7 @@ class UtilityController extends Controller
     }
 
     /** Sends the forms to Formcrier now, and checks the key again. */
-    public function actionSync(): Response
+    public function actionSync(): ?Response
     {
         $plugin = Formcrier::getInstance();
         $plugin->connection->forget();

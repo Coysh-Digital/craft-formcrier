@@ -10,6 +10,7 @@ use craft\db\ActiveRecord;
  * @property int $id
  * @property string $uuid
  * @property string $plugin
+ * @property string|null $externalId The form plugin's id for the submission
  * @property string $formRef
  * @property string $formName
  * @property string $status queued, retrying, sent, failed or skipped

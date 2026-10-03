@@ -2,36 +2,52 @@
 
 namespace formcrier\craft\support;
 
+use InvalidArgumentException;
+
 /**
  * One submission, ready to send: the form, its fields and where it came from.
  * Refs and field keys match the listener script's (formie-{handle} with
  * fields[{handle}], freeform-{handle} with the field handles), so Formcrier
  * adopts the script's form when a site moves to the plugin.
+ *
+ * Custom code can build one and pass it to `Formcrier::getInstance()->sends->push()`.
  */
 final class Capture
 {
     /** Field types Formcrier understands; everything else is sent as text. */
     public const TYPES = ['text', 'email', 'tel', 'textarea', 'select', 'checkbox', 'radio', 'number', 'date', 'url', 'file', 'hidden', 'password'];
 
+    /** The most fields sent for one submission. */
+    public const MAX_FIELDS = 200;
+
     /** @var list<array{key: string, label: string, type: string, value: string}> */
     public array $fields = [];
 
+    /** The form plugin's own id for the submission, so a repeat event doesn't alert twice. */
+    public ?string $externalId = null;
+
     public ?string $pageUrl = null;
+
+    /** The host the form was submitted on, used to pick the Formcrier site. */
+    public ?string $host = null;
 
     public ?string $ip = null;
 
     public ?string $userAgent = null;
 
     /**
-     * @param string $plugin "formie" or "freeform".
-     * @param string $ref The form's reference, e.g. "formie-contact".
+     * @param string $plugin Where the submission came from: "formie", "freeform", "contact-form", "custom" or your own slug.
+     * @param string $ref The form's reference, unique on the site, e.g. "formie-contact".
      * @param string $name The form's name.
      */
     public function __construct(
         public readonly string $plugin,
-        public readonly string $ref,
-        public readonly string $name,
+        public string $ref,
+        public string $name,
     ) {
+        if (!preg_match('/^[a-z0-9][a-z0-9-]{0,31}$/', $plugin)) {
+            throw new InvalidArgumentException('The plugin must be a slug of up to 32 lower-case letters, digits and dashes.');
+        }
     }
 
     /**
@@ -40,7 +56,7 @@ final class Capture
     public function add(string $key, string $label, string $type, mixed $value): self
     {
         $value = self::stringify($value);
-        if ($key === '' || $value === '') {
+        if ($key === '' || $value === '' || count($this->fields) >= self::MAX_FIELDS) {
             return $this;
         }
 
@@ -55,22 +71,26 @@ final class Capture
     }
 
     /**
-     * Formcrier's type for a field class or type name, e.g. "verbb\formie\fields\Email" or "phone".
+     * Formcrier's type for a field class or type name, e.g. "verbb\formie\fields\Email",
+     * "phone" or Freeform's "multiple-select".
      */
     public static function type(string $type): string
     {
         $type = strtolower((string) preg_replace('/^.*\\\\/', '', $type));
+        $type = str_replace(['-', '_'], '', $type);
         $type = match ($type) {
             'phone', 'telephone' => 'tel',
-            'multilinetext', 'multiline', 'message', 'paragraph' => 'textarea',
-            'singlelinetext', 'name', 'address', 'regex', 'confirmation' => 'text',
-            'dropdown', 'multipleselect', 'multiselect', 'categories', 'entries', 'tags', 'users', 'products', 'variants' => 'select',
+            'multilinetext', 'multiline', 'message', 'paragraph', 'richtext' => 'textarea',
+            'singlelinetext', 'name', 'address', 'regex', 'confirmation', 'confirm' => 'text',
+            'dropdown', 'multipleselect', 'multiselect', 'categories', 'entries', 'tags', 'users', 'products', 'variants', 'dynamicrecipients' => 'select',
             'checkboxes', 'agree', 'consent', 'optin', 'checkbox' => 'checkbox',
-            'radiobuttons', 'radio' => 'radio',
+            'radiobuttons', 'radios', 'radio' => 'radio',
             'datetime', 'date', 'time', 'datepicker' => 'date',
             'website', 'url' => 'url',
-            'fileupload', 'file', 'files' => 'file',
+            'fileupload', 'file', 'files', 'filednd', 'filedraganddrop' => 'file',
             'hidden', 'invisible' => 'hidden',
+            // Card details are never sent, whatever a payment field holds.
+            'password', 'payment', 'creditcard', 'ccnumber', 'ccexpiry', 'cccvc' => 'password',
             default => $type,
         };
 
@@ -123,7 +143,7 @@ final class Capture
     }
 
     /**
-     * The body for POST /api/v1/submissions.
+     * The body for POST /api/v1/submissions. The Formcrier site is added by the queue job.
      *
      * @return array<string, mixed>
      */

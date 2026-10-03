@@ -9,6 +9,7 @@ use craft\console\Application as ConsoleApplication;
 use craft\events\RegisterComponentTypesEvent;
 use craft\services\Gc;
 use craft\services\Utilities;
+use formcrier\craft\integrations\ContactForm;
 use formcrier\craft\integrations\Formie;
 use formcrier\craft\integrations\Freeform;
 use formcrier\craft\models\Settings;
@@ -19,8 +20,10 @@ use formcrier\craft\utilities\FormcrierUtility;
 use yii\base\Event;
 
 /**
- * Formcrier for Craft CMS: sends Formie and Freeform submissions to Formcrier,
- * which alerts the site owner on WhatsApp, SMS, Telegram, Slack, Teams or email.
+ * Formcrier for Craft CMS: sends form submissions to Formcrier, which alerts the
+ * site owner on WhatsApp, SMS, Telegram, Slack, Teams or email. Formie, Freeform
+ * and the Contact Form plugin are hooked automatically; plain HTML forms can post
+ * to actions/formcrier/submit; anything else can call `sends->push()`.
  *
  * @property-read Connection $connection
  * @property-read FormSync $formSync
@@ -63,6 +66,7 @@ class Formcrier extends Plugin
         Craft::$app->onInit(function() {
             Formie::register();
             Freeform::register();
+            ContactForm::register();
         });
     }
 
@@ -77,5 +81,11 @@ class Formcrier extends Plugin
             'settings' => $this->getSettings(),
             'connection' => $this->getSettings()->getApiKey() !== '' ? $this->connection->get(true) : null,
         ]);
+    }
+
+    protected function afterUninstall(): void
+    {
+        $this->connection->forget();
+        $this->formSync->forget();
     }
 }

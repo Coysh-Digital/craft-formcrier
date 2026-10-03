@@ -1,15 +1,20 @@
 # Formcrier for Craft CMS: project guide
 
-The Craft 5 plugin (`formcrier/craft-formcrier`, handle `formcrier`) that sends Formie and Freeform submissions to Formcrier. It's a submodule of the Formcrier app at `plugins/craft`; the app's project guide (`AGENTS.md`) covers the API it talks to. Keep this file short and current.
+The Craft 5 plugin (`formcrier/craft-formcrier`, handle `formcrier`) that sends Formie, Freeform, Contact Form and custom form submissions to Formcrier. It's a submodule of the Formcrier app at `plugins/craft`; the app's project guide (`AGENTS.md`) covers the API it talks to. Keep this file short and current.
 
 ## What it does
 
 - **No integrations to set up.** Every form is synced to Formcrier switched off (`FormSync`), and `Sends::push()` sends only the forms switched on there, like the WordPress plugin. Utilities → Formcrier switches them (`PATCH /forms/{id}`).
 - **Formie:** listens to `Submissions::EVENT_AFTER_SUBMISSION`, skipping failed, spam and incomplete (multi-page) submissions.
-- **Freeform:** listens to `Submission::EVENT_PROCESS_SUBMISSION`, where Freeform runs its own integrations (after any delayed spam check), skipping spam like its webhooks do. Don't register a Freeform integration: before 5.11 they only load in the Pro edition. The form-save event was renamed in 5.11, so it's looked up with `defined()`. coysh.digital runs 5.10 Express; test there when this changes.
-- `integrations/Formie.php` and `Freeform.php` do the hooking, capturing and form listing. They're safe to load without the form plugin.
-- `Sends::push()` records a send (`formcrier_sends`, no content) and queues `jobs/SendSubmission`. The job posts to `POST /api/v1/submissions` with the send's UUID as `Idempotency-Key`. On a timeout, a 429 or a 5xx it re-queues itself with a delay (1m, 5m, 30m, 2h, 6h). A 401 or `plan_upgrade_required` stops sending (`Connection::block()`).
-- `FormSync` sends every form to `PUT /api/v1/forms/sync` when a form is saved, from the utility, and via `php craft formcrier/forms/sync`. Forms known to be switched off aren't sent. A "switched off" answer older than 10 minutes is checked again in the job, because forms are switched on in the Formcrier dashboard.
+- **Formie:** `EVENT_AFTER_SUBMISSION` fires again after a Stripe payment, so the submission id goes on the send (`externalId`) and `Sends::push()` skips a repeat.
+- **Freeform:** listens to `Submission::EVENT_PROCESS_SUBMISSION`, where Freeform runs its own integrations (after any delayed spam check). It fires for spam too when the spam folder is on, so `isMarkedAsSpam()` is checked. Don't register a Freeform integration: integrations are a Pro feature, the event isn't. Field types are kebab-case (`radios`, `multiple-select`, `file-dnd`); `Capture::type()` strips dashes. `FormsController::EVENT_AFTER_SAVE_FORM` was added in 5.11; earlier versions get `EVENT_UPSERT_FORM`, so both are looked up with `defined()`. coysh.digital runs 5.10 Express; test there.
+- **Contact Form** (`craftcms/contact-form`): listens to `Mailer::EVENT_AFTER_SEND`, ref `contact-form`, keys `fromName`, `fromEmail`, `subject`, `message` or `message[…]`.
+- **Plain HTML forms** post to `actions/formcrier/submit` (`controllers/SubmitController`) with `formcrier[form]` = a handle listed in the `forms` setting; unlisted handles get a 400, a filled `formcrier[check]` honeypot gets a silent success. `support/RequestCapture` turns the body into a Capture (ref `custom-{handle}`).
+- **Custom code** calls `Sends::push(Capture)`. `Sends::EVENT_BEFORE_SEND` (cancelable) and `FormSync::EVENT_REGISTER_FORMS` are the public events.
+- `integrations/*.php` do the hooking, capturing and form listing. They're safe to load without the form plugin.
+- `Sends::push()` never waits on Formcrier: it records a send (`formcrier_sends`, no content) and queues `jobs/SendSubmission`. The job checks the key (`Connection::get()`, cached ten minutes), resolves the Formcrier site from the request host, and posts to `POST /api/v1/submissions` with the send's UUID as `Idempotency-Key`. On a timeout, a 429 or a 5xx it re-queues itself with a delay (1m, 5m, 30m, 2h, 6h). A 401 or `plan_upgrade_required` stops sending (`Connection::block()`) until `/me` succeeds again.
+- `FormSync` sends every form to `PUT /api/v1/forms/sync`: from `jobs/SyncForms` when a form is saved or deleted (`FormSync::queue()`, one job per minute), from the utility, and via `php craft formcrier/forms/sync`. Forms known to be switched off aren't sent. A "switched off" answer older than 10 minutes is checked again in the job, because forms are switched on in the Formcrier dashboard. Caches are keyed per API key.
+- IP addresses come from the form plugin (its "collect IP" setting), never from the request, except for Contact Form and plain forms.
 - The key is an env setting (`$FORMCRIER_API_KEY`). `FORMCRIER_API_URL` or the `apiUrl` setting points the plugin at staging or a local copy.
 
 ## Rules
@@ -17,6 +22,8 @@ The Craft 5 plugin (`formcrier/craft-formcrier`, handle `formcrier`) that sends 
 - **Refs and keys match the listener script** (`snippet/src/adapters` in the app), so Formcrier adopts the script's form when a site switches over:
   - Formie: `formie-{handle}`, with field keys `fields[{handle}]`.
   - Freeform: `freeform-{handle}`, with field keys `{handle}`.
+  - Contact Form: `contact-form`, with the input names. Plain forms: `custom-{handle}`, with the input names.
+- `Capture` validates the `plugin` slug (`[a-z0-9-]`, 32 chars) because `formcrier_sends.plugin` is 32 chars and the record saves without validation.
 - **`support/SensitiveDataFilter` is a copy of the app's.** `tests/Fixtures/sensitive-fields.json` is copied from the app; update both together.
 - Craft coding standards (ECS). PHPStan scans Formie and Freeform from the test site's vendor folder.
 

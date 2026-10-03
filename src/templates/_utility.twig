@@ -2,8 +2,8 @@
 {% if not hasKey %}
     <p>{{ 'Add your secret key in the <a href="{url}">plugin settings</a> first.'|t('formcrier', { url: cpUrl('settings/plugins/formcrier') })|raw }}</p>
 {% elseif connection.ok ?? false %}
-    <p><span class="status green"></span>{{ 'Connected to {workspace} ({plan} plan).'|t('formcrier', { workspace: connection.workspace.name, plan: connection.workspace.plan|capitalize }) }}
-        {% if site %} {{ 'Sending to {domain}.'|t('formcrier', { domain: site.domain }) }}{% endif %}</p>
+    <p><span class="status green"></span>{{ 'Connected to {workspace} ({plan} plan).'|t('formcrier', { workspace: connection.workspace.name ?? '', plan: (connection.workspace.plan ?? '')|capitalize }) }}
+        {% if site %} {{ 'Sending to {domain}.'|t('formcrier', { domain: site.domain ?? site.id }) }}{% endif %}</p>
 {% else %}
     <p class="error"><span class="status red"></span>{{ connection.message ?? '' }}</p>
 {% endif %}
@@ -12,7 +12,7 @@
     <p class="error">{{ 'Submissions aren’t being sent: {message}'|t('formcrier', { message: blocked.message }) }}</p>
 {% endif %}
 
-{% if site and site.script_seen_recently ?? false %}
+{% if site and (site.script_seen_recently ?? false) %}
     <p class="warning">{{ 'The Formcrier script was seen on this site in the last day. Remove the script tag, or add `window.formcrierServer = ["formie", "freeform"]` before it, to avoid double alerts.'|t('formcrier') }}</p>
 {% endif %}
 

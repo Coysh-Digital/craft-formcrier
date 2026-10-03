@@ -33,6 +33,7 @@ final class Formie
             return;
         }
 
+        // Formie raises this once more after a Stripe payment completes; the submission id stops a second alert.
         Event::on(Submissions::class, Submissions::EVENT_AFTER_SUBMISSION, function(SubmissionEvent $event) {
             $submission = $event->submission;
             if (!$event->success || !$submission instanceof Submission || $submission->isSpam || $submission->isIncomplete) {
@@ -47,9 +48,10 @@ final class Formie
 
         Event::on(Form::class, Form::EVENT_AFTER_SAVE, function(ModelEvent $event) {
             if (!$event->sender->getIsDraft() && !$event->sender->getIsRevision()) {
-                Formcrier::getInstance()->formSync->run();
+                Formcrier::getInstance()->formSync->queue();
             }
         });
+        Event::on(Form::class, Form::EVENT_AFTER_DELETE, fn() => Formcrier::getInstance()->formSync->queue());
     }
 
     public static function capture(Submission $submission): ?Capture
@@ -60,6 +62,7 @@ final class Formie
         }
 
         $capture = new Capture('formie', 'formie-' . $form->handle, (string) $form->title);
+        $capture->externalId = $submission->id !== null ? (string) $submission->id : null;
 
         foreach ($submission->getFields() as $field) {
             if ($field instanceof CosmeticFieldInterface || $field instanceof Password) {
@@ -69,6 +72,7 @@ final class Formie
             $capture->add('fields[' . $field->handle . ']', (string) $field->label, $field::class, $submission->getValueAsString($field->handle));
         }
 
+        // Formie's own "collect IP" setting decides; nothing is taken from the request.
         $capture->ip = $submission->ipAddress;
 
         return $capture;

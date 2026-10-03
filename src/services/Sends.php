@@ -9,6 +9,7 @@ use craft\helpers\Queue;
 use craft\helpers\StringHelper;
 use craft\web\Request;
 use formcrier\craft\api\Response;
+use formcrier\craft\events\SendEvent;
 use formcrier\craft\Formcrier;
 use formcrier\craft\jobs\SendSubmission;
 use formcrier\craft\records\SendRecord;
@@ -16,15 +17,26 @@ use formcrier\craft\support\Capture;
 
 /**
  * Queues submissions for Formcrier and keeps the list of recent sends.
+ * `push()` is the entry point for Formie, Freeform, the Contact Form plugin,
+ * the generic endpoint and any custom code.
  */
 class Sends extends Component
 {
+    /**
+     * Raised before a submission is queued, with the Capture. Change its fields,
+     * ref or name, or set `isValid` to false to keep it on the site.
+     *
+     * @see SendEvent
+     */
+    public const EVENT_BEFORE_SEND = 'beforeSend';
+
     /** Seconds to wait before each retry. */
     public const BACKOFF = [60, 300, 1800, 7200, 21600];
 
     /**
-     * Queues a submission from Formie or Freeform. Returns false when it isn't sent
-     * (no key, sending stopped, or the form is switched off in Formcrier).
+     * Queues a submission. Returns false when it isn't queued: no key, cancelled by a
+     * listener, already queued for the same submission, or the form is switched off
+     * in Formcrier. Nothing here waits on Formcrier; the queue job does the talking.
      */
     public function push(Capture $capture): bool
     {
@@ -33,10 +45,15 @@ class Sends extends Component
             return false;
         }
 
-        $blocked = $plugin->connection->blocked();
-        if ($blocked !== null) {
-            $this->record($capture, 'failed', 0, $blocked['message']);
+        $event = new SendEvent(['capture' => $capture]);
+        $this->trigger(self::EVENT_BEFORE_SEND, $event);
+        if (!$event->isValid) {
+            return false;
+        }
+        $capture = $event->capture;
 
+        // Form plugins can raise their event twice for one submission (Formie does after a Stripe payment).
+        if ($capture->externalId !== null && $this->exists($capture->plugin, $capture->externalId)) {
             return false;
         }
 
@@ -49,17 +66,17 @@ class Sends extends Component
         $request = Craft::$app->getRequest();
         if ($request instanceof Request) {
             $capture->pageUrl ??= $request->getReferrer();
-            $capture->ip ??= $request->getUserIP();
             $capture->userAgent ??= $request->getUserAgent();
+            $capture->host ??= $request->getHostName();
         }
 
-        $site = $plugin->connection->site();
         $record = $this->record($capture, 'queued');
 
         Queue::push(new SendSubmission([
             'sendId' => $record->id,
             'uuid' => $record->uuid,
-            'payload' => $capture->payload($site !== null ? (string) $site['id'] : $plugin->getSettings()->siteId),
+            'payload' => $capture->payload(),
+            'host' => $capture->host,
         ]));
 
         return true;
@@ -104,16 +121,21 @@ class Sends extends Component
         Db::delete(SendRecord::TABLE, ['<', 'dateCreated', Db::prepareDateForDb(new \DateTime('-30 days'))]);
     }
 
-    private function record(Capture $capture, string $status, int $attempts = 0, ?string $error = null): SendRecord
+    private function exists(string $plugin, string $externalId): bool
+    {
+        return SendRecord::find()->where(['plugin' => $plugin, 'externalId' => mb_substr($externalId, 0, 64)])->exists();
+    }
+
+    private function record(Capture $capture, string $status): SendRecord
     {
         $record = new SendRecord();
         $record->uuid = StringHelper::UUID();
         $record->plugin = $capture->plugin;
+        $record->externalId = $capture->externalId !== null ? mb_substr($capture->externalId, 0, 64) : null;
         $record->formRef = mb_substr($capture->ref, 0, 190);
         $record->formName = mb_substr($capture->name, 0, 190);
         $record->status = $status;
-        $record->attempts = $attempts;
-        $record->error = $error !== null ? mb_substr($error, 0, 190) : null;
+        $record->attempts = 0;
         $record->save(false);
 
         return $record;
