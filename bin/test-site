@@ -10,10 +10,10 @@ ddev start
 if [ ! -f craft/craft ]; then
     ddev exec 'composer create-project craftcms/craft /tmp/craftsite --no-interaction --no-scripts -q && mkdir -p craft && cp -a /tmp/craftsite/. craft/ && rm -rf /tmp/craftsite'
     ddev exec 'cd craft && composer config repositories.formcrier path ".." && composer config minimum-stability dev && composer config prefer-stable true'
-    ddev exec 'cd craft && composer require "formcrier/craft-formcrier:*@dev" "verbb/formie:^3.0" "solspace/craft-freeform:^5.0" -W --no-interaction'
+    ddev exec 'cd craft && composer require "formcrier/craft-formcrier:*@dev" "verbb/formie:^4.0" "solspace/craft-freeform:^5.19" "craftcms/contact-form" -W --no-interaction'
     ddev exec 'cd craft && ([ -f .env ] || cp .env.example.dev .env) && php craft setup/keys'
     ddev exec 'cd craft && php craft install --interactive=0 --username=admin --password=adminadmin --email=dave@acmeplumbing.co.uk --site-name="Acme Plumbing" --site-url=https://formcrier-craft.ddev.site --language=en-GB'
-    ddev exec 'cd craft && php craft plugin/install formie && php craft plugin/install freeform && php craft plugin/install formcrier'
+    ddev exec 'cd craft && php craft plugin/install formie && php craft plugin/install freeform && php craft plugin/install contact-form && php craft plugin/install formcrier'
 fi
 
 cp bin/test-site-files/*.php bin/test-site-files/*.twig craft/ 2>/dev/null || true

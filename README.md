@@ -5,7 +5,7 @@ Get your form submissions on WhatsApp, SMS, Telegram, Slack, Teams or email with
 ## Requirements
 
 - Craft CMS 5.0+, PHP 8.2+
-- Optional: Formie 3, Freeform 5 (every edition), Contact Form 3
+- Optional: Formie 3 or 4, Freeform 5 (every edition), Contact Form 3
 - A Formcrier account, free for 10 alerts a month ([create one](https://formcrier.com/register?utm_source=craft-plugin&utm_medium=plugin&utm_campaign=readme))
 
 ## Installation

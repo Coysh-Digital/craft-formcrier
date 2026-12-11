@@ -5,7 +5,8 @@ parameters:
     level: 5
     paths:
         - src
-    # Formie and Freeform come from the test site (bin/test-site), so run it first.
+    # Formie, Freeform and Contact Form come from the test site (bin/test-site), so run it first.
     scanDirectories:
         - craft/vendor/verbb
         - craft/vendor/solspace/craft-freeform/packages/plugin/src
+        - craft/vendor/craftcms/contact-form/src

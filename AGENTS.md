@@ -5,9 +5,8 @@ The Craft 5 plugin (`formcrier/craft-formcrier`, handle `formcrier`) that sends 
 ## What it does
 
 - **No integrations to set up.** Every form is synced to Formcrier switched off (`FormSync`), and `Sends::push()` sends only the forms switched on there, like the WordPress plugin. Utilities → Formcrier switches them (`PATCH /forms/{id}`).
-- **Formie:** listens to `Submissions::EVENT_AFTER_SUBMISSION`, skipping failed, spam and incomplete (multi-page) submissions.
-- **Formie:** `EVENT_AFTER_SUBMISSION` fires again after a Stripe payment, so the submission id goes on the send (`externalId`) and `Sends::push()` skips a repeat.
-- **Freeform:** listens to `Submission::EVENT_PROCESS_SUBMISSION`, where Freeform runs its own integrations (after any delayed spam check). It fires for spam too when the spam folder is on, so `isMarkedAsSpam()` is checked. Don't register a Freeform integration: integrations are a Pro feature, the event isn't. Field types are kebab-case (`radios`, `multiple-select`, `file-dnd`); `Capture::type()` strips dashes. `FormsController::EVENT_AFTER_SAVE_FORM` was added in 5.11; earlier versions get `EVENT_UPSERT_FORM`, so both are looked up with `defined()`. coysh.digital runs 5.10 Express; test there.
+- **Formie 3 and 4:** Formie 4 removed `Submissions::EVENT_AFTER_SUBMISSION` (referencing it is a fatal error that stops Craft loading), so the plugin listens to `Submission::EVENT_AFTER_COMPLETE` when it exists and the old event otherwise, both looked up with `defined()`. Spam and incomplete (multi-page) submissions are skipped. Both fire again after a Stripe payment, so the submission id goes on the send (`externalId`) and `Sends::push()` skips a repeat. Values are read with `getFieldValueAsString()` (4), falling back to the deprecated `getValueAsString()` (3).
+- **Freeform:** listens to `Submission::EVENT_PROCESS_SUBMISSION`, where Freeform runs its own integrations (after any delayed spam check). It fires for spam too when the spam folder is on, so `isMarkedAsSpam()` is checked. Don't register a Freeform integration: integrations are a Pro feature, the event isn't. Field types are kebab-case (`radios`, `multiple-select`, `file-dnd`); `Capture::type()` strips dashes. `FormsController::EVENT_AFTER_SAVE_FORM` was added in 5.11; earlier versions get `EVENT_UPSERT_FORM`, so both are looked up with `defined()`. coysh.digital runs 5.19 Express; the test site runs 5.19.6.
 - **Contact Form** (`craftcms/contact-form`): listens to `Mailer::EVENT_AFTER_SEND`, ref `contact-form`, keys `fromName`, `fromEmail`, `subject`, `message` or `message[…]`.
 - **Plain HTML forms** post to `actions/formcrier/submit` (`controllers/SubmitController`) with `formcrier[form]` = a handle listed in the `forms` setting; unlisted handles get a 400, a filled `formcrier[check]` honeypot gets a silent success. `support/RequestCapture` turns the body into a Capture (ref `custom-{handle}`).
 - **Custom code** calls `Sends::push(Capture)`. `Sends::EVENT_BEFORE_SEND` (cancelable) and `FormSync::EVENT_REGISTER_FORMS` are the public events.
@@ -25,14 +24,15 @@ The Craft 5 plugin (`formcrier/craft-formcrier`, handle `formcrier`) that sends 
   - Contact Form: `contact-form`, with the input names. Plain forms: `custom-{handle}`, with the input names.
 - `Capture` validates the `plugin` slug (`[a-z0-9-]`, 32 chars) because `formcrier_sends.plugin` is 32 chars and the record saves without validation.
 - **`support/SensitiveDataFilter` is a copy of the app's.** `tests/Fixtures/sensitive-fields.json` is copied from the app; update both together.
-- Craft coding standards (ECS). PHPStan scans Formie and Freeform from the test site's vendor folder.
+- Craft coding standards (ECS). PHPStan scans Formie, Freeform and Contact Form from the test site's vendor folder.
+- **Schema changes need an upgrade migration** (`src/migrations/m{yymmdd_hhmmss}_name.php`, idempotent) and a `schemaVersion` bump. `Install` only runs on fresh installs, so a column added there alone breaks every existing site on its next submission.
 
 ## Commands (run inside DDEV: `ddev exec …`)
 
 | Task | Command |
 |---|---|
 | All checks (ECS, PHPStan, PHPUnit) | `composer check` (needs the test site for PHPStan) |
-| Test site (Craft, Formie, Freeform, a form of each) | `bin/test-site`, then https://formcrier-craft.ddev.site/admin (admin / adminadmin); forms at `/contact` and `/quote` |
+| Test site (Craft, Formie 4, Freeform 5.19, Contact Form, a form of each) | `bin/test-site`, then https://formcrier-craft.ddev.site/admin (admin / adminadmin); forms at `/contact` and `/quote` |
 | Run the queue | `ddev exec 'cd craft && php craft queue/run -v'` |
 
 ## Local testing
